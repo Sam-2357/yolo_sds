@@ -1,0 +1,6 @@
+camera_id,drone_model,camera_model,sensor_width_mm,sensor_height_mm,focal_length_mm,resolution_width_px,resolution_height_px,notes,source
+mavic_l1d20c,mavic,Hasselblad L1D-20c,13.2,8.8,10.26,5472,3648,"1-inch CMOS; dataset frames often 3840×2160 video; focal length per UAV photogrammetry spec.",MDPI Sensors vehicle-recognition table; UAV photogrammetry study
+trinity_umc_r10c,trinity,Sony UMC-R10C,23.2,15.4,16,5456,3632,"APS-C RGB payload; fixed 16 mm lens per Quantum-Systems spec.",Quantum-Systems Trinity F90+ camera sheet
+trinity_rededge,trinity,MicaSense RedEdge-MX,4.8,3.6,5.4,1280,960,"Five-band multispectral; dataset RGB exports ~1230×933.",MicaSense RedEdge-MX integration guide
+m210_zenmuse_x5,m210,DJI Zenmuse X5,17.3,13.0,15,3840,2160,"Micro Four Thirds sensor; default 15 mm DJI MFT lens.",DJI Zenmuse X5 specifications
+m210_zenmuse_xt2,m210,DJI Zenmuse XT2 (visual),7.6,5.7,8,3840,2160,"1/1.7\" CMOS visual camera; 8 mm prime lens.",DJI Zenmuse XT2 user manual

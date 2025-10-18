@@ -1,0 +1,16 @@
+# core
+numpy>=1.26,<3
+pandas>=2.2,<3
+pyyaml>=6.0
+tqdm>=4.66
+
+# imaging / CV
+opencv-python>=4.9
+Pillow>=10.2
+
+# coco/yolo ecosystem
+ultralytics>=8.3
+pycocotools>=2.0
+
+# reports / profiling (json schema, pretty tables)
+tabulate>=0.9

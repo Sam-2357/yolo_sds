@@ -1,0 +1,15 @@
+path: outputs/yolo/L1536
+train: images/train
+val: images/val
+test: images/test
+
+nc: 5
+names:
+  0: swimmer
+  1: boat
+  2: jetski
+  3: life_saving_appliances
+  4: buoy
+
+notes: >
+  Long-side 1536px downscaled SDS dataset generated via scripts/resize_sds.py.

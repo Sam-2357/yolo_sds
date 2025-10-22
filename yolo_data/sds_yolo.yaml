@@ -1,0 +1,17 @@
+path: .
+train: images/train
+val: images/val
+test: images/test
+
+nc: 5
+names:
+  0: swimmer
+  1: boat
+  2: jetski
+  3: life_saving_appliances
+  4: buoy
+
+notes: >
+  Full-resolution SDS YOLO dataset generated via scripts/convert_coco_to_yolo.py
+  using outputs/working/MANIFEST_full_labels.parquet. For resized variants,
+  replicate this file and update the train/val/test paths.

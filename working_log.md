@@ -149,6 +149,15 @@ Artifacts: `outputs/reports/m0_data_audit.md`, scoped subreports in `outputs/rep
 
 ---
 
+## M5 (SNAP) — Stride-friendly fixed-shape datasets (added)
+
+- Implemented `scripts/snap_shapes.py` to snap images to a small set of rectangular, stride-multiple shapes without upscaling (16:9: 1152×2048, 864×1536, 576×1024 and portrait counterparts; 3:2: 1024×1536; 2:3: 1536×1024).
+- Per image, pick the largest target shape that fits (no up-resize). If none fit, keep original dims and mark `upscale_needed=true` in the SNAP manifest.
+- Wrote per-shape manifests `outputs/working/MANIFEST_SNAP_{HxW}.parquet`, per-shape datasets under `outputs/yolo/SNAP/{HxW}/`, and configs `configs/sds_yolo_SNAP_{HxW}.yaml` for fixed-shape training/inference (e.g., Nano TensorRT engines).
+- Exported small QA samples to `outputs/reports/m5_snap_{HxW}_qa/` for quick visual verification.
+
+---
+
 ## Key Metrics Snapshot
 
 | Split | Images | Percent |
@@ -199,3 +208,6 @@ Artifacts: `outputs/reports/m0_data_audit.md`, scoped subreports in `outputs/rep
 - YOLO config: `configs/sds_yolo.yaml`
 - Resized dataset configs: `configs/sds_yolo_L{2048,1536,1024}.yaml`
 - QA overlays: `outputs/reports/overlays_full/`
+- Portable training bundle: `yolo_data/` (images, cleaned labels, data YAML, intrinsics, manifest, README)
+- JSON metadata export: `yolo_data/metadata_full_clean.json` (for GSD pipeline compatibility)
+- Extended meta manifest: `yolo_data/manifests/MANIFEST_full_meta.parquet` (altitude/pitch with fallback fields)

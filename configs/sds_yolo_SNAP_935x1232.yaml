@@ -1,0 +1,15 @@
+path: outputs/yolo/SNAP/935x1232
+train: images/train
+val: images/val
+test: images/test
+
+nc: 5
+names:
+  0: swimmer
+  1: boat
+  2: jetski
+  3: life_saving_appliances
+  4: buoy
+
+notes: >
+  SNAP fixed shape 935x1232 (multiples of 32)

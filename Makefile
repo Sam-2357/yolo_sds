@@ -18,16 +18,9 @@ install:
 hooks:
 	pre-commit install
 
-# Run your cleaning pipeline with sensible defaults (edit flags if needed)
-run:
-	python scripts/clean_sds.py \
-		--images-root data/original_images \
-		--metadata-root data/original_metadata \
-		--out-root outputs \
-		--camera-csv configs/camera_intrinsics.csv \
-		--write-yolo \
-		--write-clean-metadata \
-		--report
+## (Removed) cleaning pipeline target
+# Previous data-cleaning pipeline has been retired for the paper.
+# Use the prepared dataset under `data/` and YOLO targets below.
 
 # -------- YOLOv8 (Ultralytics) helpers --------
 
@@ -36,7 +29,7 @@ run:
 yolo-train:
 	E?=60; B?=16; SZ?=1536; NAME?=sds_yolov8s_full; \
 	yolo detect train \
-	  data=configs/sds_yolo.yaml \
+	  data=data/sds_yolo.yaml \
 	  model=yolov8s.pt \
 	  imgsz=$$SZ \
 	  epochs=$$E \
@@ -54,7 +47,7 @@ yolo-val:
 		exit 1; \
 	fi
 	yolo detect val \
-	  data=configs/sds_yolo.yaml \
+	  data=data/sds_yolo.yaml \
 	  model=$$WEIGHTS \
 	  device=0
 

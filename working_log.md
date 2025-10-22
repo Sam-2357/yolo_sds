@@ -205,9 +205,9 @@ Artifacts: `outputs/reports/m0_data_audit.md`, scoped subreports in `outputs/rep
 - Full-res label manifest: `outputs/working/MANIFEST_full_labels.parquet`
 - Cleaned label manifest: `outputs/working/MANIFEST_full_clean.parquet`
 - Resized manifests: `outputs/working/MANIFEST_L{2048,1536,1024}.parquet`
-- YOLO config: `configs/sds_yolo.yaml`
-- Resized dataset configs: `configs/sds_yolo_L{2048,1536,1024}.yaml`
+- YOLO config: `data/sds_yolo.yaml`
+- Resized dataset configs: removed (not used for this paper)
 - QA overlays: `outputs/reports/overlays_full/`
-- Portable training bundle: `yolo_data/` (images, cleaned labels, data YAML, intrinsics, manifest, README)
-- JSON metadata export: `yolo_data/metadata_full_clean.json` (for GSD pipeline compatibility)
-- Extended meta manifest: `yolo_data/manifests/MANIFEST_full_meta.parquet` (altitude/pitch with fallback fields)
+- Portable training bundle: `data/` (images, cleaned labels, data YAML, intrinsics, manifest, README)
+- JSON metadata export: `data/metadata_full_clean.json` (for GSD pipeline compatibility)
+- Extended meta manifest: `data/manifests/MANIFEST_full_meta.parquet` (altitude/pitch with fallback fields)

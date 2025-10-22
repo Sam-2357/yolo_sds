@@ -17,7 +17,7 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument(
         "--data",
-        default="configs/sds_yolo.yaml",
+        default="data/sds_yolo.yaml",
         help="Dataset YAML path (Ultralytics format)",
     )
     p.add_argument("--imgsz", type=int, default=1536, help="Image size")
@@ -75,4 +75,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

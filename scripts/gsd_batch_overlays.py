@@ -15,11 +15,12 @@ GSD overlays with variable-height vertical bins and gv/gu rulers.
 - Bottom ruler: gu(u) along the image width (computed near the bottom).
 
 Inputs:
-  --metadata  /home/sam/maritime-sar-detection/GSD_testing/metadata.json
-  --images    /home/sam/maritime-sar-detection/GSD_testing/images
+  --metadata  data/metadata_full_clean.json (SeaDronesSee bundle)
+  --images    data/images
 
 Outputs:
-  --out-dir   runs/gsd_overlays_varbins_v1
+  --out-dir   outputs/gsd_overlays_varbins (overlay images saved with the same
+              resolution and file extension as inputs, e.g., .jpg)
 
 Note:
   We do not need image-based horizon detection to compute GSD. We draw the
@@ -31,7 +32,7 @@ import argparse
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Dict, Optional, Tuple, Iterable
 
 import cv2
 import numpy as np
@@ -546,11 +547,24 @@ def load_metadata(meta_path: Path) -> Dict[str, Dict]:
     return data.get("images", {})
 
 
+def _camera_filter(items: Iterable[Tuple[str, Dict]],
+                   camera_model: Optional[str] = None,
+                   drone_model: Optional[str] = None) -> list[Tuple[str, Dict]]:
+    def ok(rec: Dict) -> bool:
+        if camera_model and str(rec.get("camera_model", "")).strip() != camera_model:
+            return False
+        if drone_model and str(rec.get("drone_model", "")).strip() != drone_model:
+            return False
+        return True
+
+    return [(k, v) for (k, v) in items if ok(v)]
+
+
 def main():
     p = argparse.ArgumentParser(description="GSD overlays with variable-height bins and gv/gu rulers.")
-    p.add_argument("--metadata", default="/home/sam/maritime-sar-detection/GSD_testing/metadata.json")
-    p.add_argument("--images",   default="/home/sam/maritime-sar-detection/GSD_testing/images")
-    p.add_argument("--out-dir",  default="runs/gsd_overlays_varbins_v1")
+    p.add_argument("--metadata", default="data/metadata_full_clean.json")
+    p.add_argument("--images",   default="data/images")
+    p.add_argument("--out-dir",  default="outputs/gsd_overlays_varbins")
     p.add_argument("--n", type=int, default=100)
     p.add_argument("--nx", type=int, default=5,  help="grid columns")
     p.add_argument("--ny", type=int, default=20, help="grid rows (variable height)")
@@ -559,9 +573,14 @@ def main():
     p.add_argument("--sensor-w-mm", type=float, default=13.2)
     p.add_argument("--sensor-h-mm", type=float, default=8.8)
     p.add_argument("--pitch-bias-deg", type=float, default=0.0,
-               help="Small additive bias to DJI pitch (degrees). Positive moves horizon down.")
+               help="Small additive bias to DJI pitch (degrees). Positive moves the predicted horizon down; negative moves it up.")
     p.add_argument("--horizon-tolerance-px", type=int, default=100,
                help="Tolerance band ABOVE the predicted horizon (green line), in pixels.")
+
+    p.add_argument("--camera-model", default="Hasselblad L1D-20c",
+                   help="Only process frames matching this camera model (exact match). Empty string disables filter.")
+    p.add_argument("--drone-model", default="mavic",
+                   help="Only process frames matching this drone model (exact match). Empty string disables filter.")
 
     args = p.parse_args()
 
@@ -569,10 +588,13 @@ def main():
     img_root = Path(args.images)
     out_root = Path(args.out_dir); out_root.mkdir(parents=True, exist_ok=True)
 
-    # deterministic sample
-    items = list(meta.items())
-    rng = np.random.default_rng(42); rng.shuffle(items)
-    items = items[:args.n]
+    # deterministic sample, filtered to requested camera/drone (default: Mavic + Hasselblad)
+    items_all = list(meta.items())
+    items_f = _camera_filter(items_all,
+                             camera_model=(args.camera_model or None),
+                             drone_model=(args.drone_model or None))
+    rng = np.random.default_rng(42); rng.shuffle(items_f)
+    items = items_f[: args.n]
 
     # CSV
     csv_path = out_root / "diagnostics.csv"
@@ -603,7 +625,13 @@ def main():
             overlay = draw_overlay_with_rulers(img, grid, H_agl_m=alt,
                                                show_predicted_horizon=True,
                                                horizon_tolerance_px=args.horizon_tolerance_px)
-            cv2.imwrite(str(out_root / f"{Path(name).stem}_overlay.png"), overlay)
+            # Preserve input resolution and file extension
+            in_ext = Path(name).suffix.lower() or ".jpg"
+            out_path = out_root / f"{Path(name).stem}_overlay{in_ext}"
+            if in_ext in (".jpg", ".jpeg"):
+                cv2.imwrite(str(out_path), overlay, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
+            else:
+                cv2.imwrite(str(out_path), overlay)
             wrote += 1
 
             sea_fraction = float(np.isfinite(grid.A).sum()) / float(args.nx * args.ny)

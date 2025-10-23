@@ -187,6 +187,18 @@ Artifacts: `outputs/reports/m0_data_audit.md`, scoped subreports in `outputs/rep
 - **Class totals (train/val):** swimmer 37 096 / 6 206; boat 13 022 / 2 214; jetski 2 330 / 320; life_saving_appliances 923 / 330; buoy 4 389 / 560.
 - **Telemetry coverage:** train/val ~83 % timestamps, ~65 % full telemetry; test 0 % timestamps/GPS, 56 % partial telemetry.
 
+### Horizon bias sampling prep (2025‑10‑22)
+- Counted the Mavic + Hasselblad frames with telemetry: 8 170 total; limiting to train/val with altitude and gimbal pitch leaves 5 885 candidates (train 4 954, val 931).
+- Pilot run (40 annotated overlays) gave pitch correction standard deviation σ≈1.92°. Used the normal‑approx sample size formula `n ≈ (Z·σ / E)²` with Z=1.96 (95 % confidence) and E=0.2° → raw n≈348. Applied finite population correction `n_adj = n / (1 + (n-1)/N)` with N=5 885 → target n≈335 annotated frames for ±0.2° tolerance.
+- Expanded `scripts/horizon_analysis.py` to:
+  * auto-compute sample size (unless overridden) using the parameters above;
+  * sample only train/val Mavic + Hasselblad frames with altitude/pitch metadata and confirmed predicted horizons;
+  * write outputs to a fresh timestamped directory if the target exists;
+  * emit `diagnostics.csv`, `horizon_measurements.csv`, and a new `analysis_summary.json` containing mean/median/std residuals plus a least-squares fit `delta ≈ intercept + slope·pitch` (with R²);
+  * print how many candidates were checked vs. eligible (predicted horizon in view).
+- Updated `notebooks/horizon_bias_analysis.ipynb` with histogram/group stats and a “what-if” pitch bias cell, plus added `docs/normal_distribution_sampling.md` explaining the sampling math for the thesis.
+- Next step: run the refreshed annotator on the auto-sized sample (≈335 frames), record true horizons, then use the notebook + `analysis_summary.json` to compare constant vs. pitch-dependent corrections before finalizing the bias used during GSD runs.
+
 ---
 
 ## Outstanding Gaps / Next Actions

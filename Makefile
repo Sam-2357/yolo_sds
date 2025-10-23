@@ -37,7 +37,7 @@ yolo-train:
 	  workers=8 \
 	  device=0 \
 	  project=runs \
-	  name=$$NAME
+  name=$$NAME
 
 # Validate a trained checkpoint on the val split
 # Usage: make yolo-val WEIGHTS=runs/detect/NAME/weights/best.pt
@@ -62,4 +62,17 @@ yolo-predict:
 	  model=$$WEIGHTS \
 	  source=$$SRC \
 	  device=0 \
-	  save=True
+  save=True
+
+# Generate GSD overlays for Hasselblad (Mavic) frames only
+# Usage: make gsd-overlays [N=200 OUT=outputs/gsd_overlays_varbins]
+gsd-overlays:
+	N?=200; OUT?=outputs/gsd_overlays_varbins; \
+	python scripts/gsd_batch_overlays.py \
+	  --metadata data/metadata_full_clean.json \
+	  --images data/images \
+	  --out-dir $$OUT \
+	  --n $$N \
+	  --camera-model "Hasselblad L1D-20c" \
+	  --drone-model mavic \
+	  --f-mm 10.26 --sensor-w-mm 13.2 --sensor-h-mm 8.8

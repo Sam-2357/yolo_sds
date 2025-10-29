@@ -67,11 +67,20 @@ Even if the raw pitch errors aren’t perfectly normal, the **distribution of sa
 ## Stratified Sampling (Optional Refinement)
 If we know certain subgroups behave differently (e.g., low pitch vs. high pitch), we can split the population into strata and sample from each stratum proportionally. This reduces variance and ensures even coverage. The math above applies within each stratum.
 
+- **Population:** 5 885 Mavic + Hasselblad train/val frames with altitude + pitch telemetry
+- **Sampled:** 438 annotated frames (after topping-up and re-annotating the previously skipped set)
+- **Horizon residual (actual − predicted):** mean −103.9 px, median −98.5 px, σ = 125.5 px, mean |δ| ≈ 113.4 px
+- **Pitch correction:** mean −2.17°, median −2.07°
+- **Linear fit:** `δ ≈ −14.38 − 7.36 × pitch`, R² ≈ 0.178 (pitch-dependent bias remains)
+- **Remaining statuses:** 438 annotated, 4 skipped, 2 unannotated (flagged set cleared)
+
+These figures come from `outputs/gsd_overlays_mavic_sample_run1/analysis_summary.json` (which now includes the merged flagged-review run) and the companion notebook `notebooks/horizon_bias_analysis.ipynb`.
+
 ## Summary
 1. Decide how precise you need the mean (margin of error).
-2. Estimate σ (e.g., from a pilot run).
+2. Estimate σ (e.g., from the latest sample results).
 3. Use `n ≈ (Z * σ / E)^2`, with finite population correction.
-4. Draw that many samples randomly.
-5. Compute the sample mean, confidence interval, and (optionally) fit advanced models.
+4. Draw that many samples randomly (or supplement a prior sample with the shortfall).
+5. Compute the sample mean, confidence interval, and (optionally) fit pitch-dependent corrections.
 
-Because we already have an estimate of σ and a large population, 300–350 annotations give a 95% confidence interval roughly ±0.2° around the true pitch bias.
+With σ ≈ 1.92° and N = 5 885, a 95 % interval of ±0.2° required ≈ 335 frames—our campaign now exceeds this with 438 measured frames. The updated statistics above confirm the dataset’s pitch bias and the strength of the pitch-dependent trend.

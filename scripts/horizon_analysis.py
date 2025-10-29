@@ -576,6 +576,13 @@ def load_existing_files(paths: Optional[List[Path]]) -> Set[str]:
         files.update(df.loc[mask, "file"].dropna().astype(str))
     return files
 
+
+def load_file_list(path: Path) -> List[str]:
+    df = pd.read_csv(path)
+    if "file" not in df.columns:
+        raise ValueError("List file must contain a 'file' column")
+    return df["file"].dropna().astype(str).tolist()
+
 def horizon_y_at_center(M: np.ndarray, width: int) -> Optional[float]:
     a, b, c = predicted_horizon_abc(M)
     if abs(b) < 1e-8:
@@ -639,6 +646,8 @@ class SampleEntry:
     base_bias: float
     nx: int
     ny: int
+    pad_top: int
+    pad_bottom: int
 
 
 def annotate_samples(samples: List[SampleEntry], out_root: Path) -> List[Dict[str, object]]:
@@ -666,6 +675,21 @@ def annotate_samples(samples: List[SampleEntry], out_root: Path) -> List[Dict[st
             })
             continue
 
+        pad_top = max(0, sample.pad_top)
+        pad_bottom = max(0, sample.pad_bottom)
+        overlay_display = cv2.copyMakeBorder(
+            overlay,
+            pad_top,
+            pad_bottom,
+            0,
+            0,
+            borderType=cv2.BORDER_CONSTANT,
+            value=(255, 255, 255),
+        ) if (pad_top or pad_bottom) else overlay.copy()
+
+        display_height, display_width = overlay_display.shape[:2]
+        padded_horizon_coeffs = _horizon_with_offset(sample.horizon_coeffs, pad_top) if (pad_top or pad_bottom) else sample.horizon_coeffs
+
         points: List[Tuple[int, int]] = []
 
         def on_mouse(event, x, y, flags, param):
@@ -684,8 +708,8 @@ def annotate_samples(samples: List[SampleEntry], out_root: Path) -> List[Dict[st
         actual_line = None
 
         while True:
-            display = overlay.copy()
-            _draw_line_abc(display, sample.horizon_coeffs, (0, 0, 255), thickness=2, dashed=True)
+            display = overlay_display.copy()
+            _draw_line_abc(display, padded_horizon_coeffs, (0, 0, 255), thickness=2, dashed=True)
             for point in points:
                 cv2.circle(display, point, 6, (0, 255, 255), -1)
             if len(points) == 2:
@@ -704,10 +728,11 @@ def annotate_samples(samples: List[SampleEntry], out_root: Path) -> List[Dict[st
             key = cv2.waitKey(50) & 0xFF
 
             if key == ord('s') and len(points) == 2:
-                a_act, b_act, c_act = line_from_points(points[0], points[1])
-                if abs(b_act) >= 1e-8:
-                    actual_center = float(-(a_act * (sample.width / 2.0) + c_act) / b_act)
-                    actual_line = (a_act, b_act, c_act)
+                a_pad, b_pad, c_pad = line_from_points(points[0], points[1])
+                if abs(b_pad) >= 1e-8:
+                    a_orig, b_orig, c_orig = _horizon_with_offset((a_pad, b_pad, c_pad), -pad_top) if (pad_top or pad_bottom) else (a_pad, b_pad, c_pad)
+                    actual_center = float(-(a_orig * (sample.width / 2.0) + c_orig) / b_orig)
+                    actual_line = (a_orig, b_orig, c_orig)
                     accepted = True
                 else:
                     actual_center = None
@@ -748,6 +773,8 @@ def annotate_samples(samples: List[SampleEntry], out_root: Path) -> List[Dict[st
             "predicted_center_px": sample.predicted_center,
             "sea_fraction": sample.sea_fraction,
             "metadata_json": json.dumps(sample.record, ensure_ascii=False),
+            "pad_top_px": pad_top,
+            "pad_bottom_px": pad_bottom,
         }
 
         if accepted and actual_center is not None and sample.predicted_center is not None:
@@ -907,6 +934,10 @@ def main():
                    help="Only process frames matching this camera model (exact match). Empty string disables filter.")
     p.add_argument("--drone-model", default="mavic",
                    help="Only process frames matching this drone model (exact match). Empty string disables filter.")
+    p.add_argument("--pad-fraction", type=float, default=0.35,
+                   help="Fraction of image height to pad above and below during annotation (default 0.35). Use 0 to disable padding.")
+    p.add_argument("--file-list", type=Path,
+                   help="Optional CSV with a 'file' column; annotate only these frames.")
 
     args = p.parse_args()
 
@@ -926,20 +957,39 @@ def main():
     }
     existing_count = len(existing_relevant)
 
+    specific_files: Optional[List[str]] = None
+    if args.file_list:
+        specific_files = load_file_list(args.file_list)
+
     candidates: List[Tuple[str, Dict]] = []
-    for name, rec in meta.items():
-        if not isinstance(rec, dict):
-            continue
-        split = rec.get("split")
-        if split not in requested_splits:
-            continue
-        if args.camera_model and rec.get("camera_model") != args.camera_model:
-            continue
-        if args.drone_model and rec.get("drone_model") != args.drone_model:
-            continue
-        if name in existing_relevant:
-            continue
-        candidates.append((name, rec))
+    if specific_files is not None:
+        for name in specific_files:
+            rec = meta.get(name)
+            if not isinstance(rec, dict):
+                continue
+            if rec.get("split") not in requested_splits:
+                continue
+            if args.camera_model and rec.get("camera_model") != args.camera_model:
+                continue
+            if args.drone_model and rec.get("drone_model") != args.drone_model:
+                continue
+            if name in existing_relevant:
+                continue
+            candidates.append((name, rec))
+    else:
+        for name, rec in meta.items():
+            if not isinstance(rec, dict):
+                continue
+            split = rec.get("split")
+            if split not in requested_splits:
+                continue
+            if args.camera_model and rec.get("camera_model") != args.camera_model:
+                continue
+            if args.drone_model and rec.get("drone_model") != args.drone_model:
+                continue
+            if name in existing_relevant:
+                continue
+            candidates.append((name, rec))
 
     total_candidates = len(candidates)
     if total_candidates == 0:
@@ -947,20 +997,23 @@ def main():
         return
 
     auto_sample = sample_size is None or sample_size <= 0
-    if auto_sample:
+    if auto_sample and specific_files is None:
         num = (Z_SCORE * ASSUMED_STD_DEG / TOLERANCE_DEG) ** 2
         sample_size = math.ceil(num / (1 + (num - 1) / total_candidates))
+    elif sample_size is None:
+        sample_size = total_candidates
 
-    if existing_count >= sample_size:
+    if existing_count >= sample_size and specific_files is None:
         print(f"Existing measurements already meet target sample size ({existing_count} ≥ {sample_size}). Nothing to do.")
         return
 
-    remaining_needed = sample_size - existing_count
+    remaining_needed = sample_size - existing_count if specific_files is None else total_candidates
 
-    rng = np.random.default_rng(args.seed)
-    rng.shuffle(candidates)
+    if specific_files is None:
+        rng = np.random.default_rng(args.seed)
+        rng.shuffle(candidates)
 
-    target_n = min(remaining_needed, total_candidates)
+    target_n = total_candidates if specific_files is not None else min(remaining_needed, total_candidates)
 
     out_root = Path(args.out_dir)
     if out_root.exists() and any(out_root.iterdir()):
@@ -971,8 +1024,11 @@ def main():
 
     print(f"Candidate frames available (splits {sorted(requested_splits)}): {total_candidates}")
     print(f"Existing reviewed frames: {existing_count}")
-    print(f"Target additional samples: {target_n} (goal total {sample_size})")
-    if auto_sample:
+    if specific_files is not None:
+        print(f"Will annotate the provided list (max {total_candidates} frames)")
+    else:
+        print(f"Target additional samples: {target_n} (goal total {sample_size})")
+    if auto_sample and specific_files is None:
         print(f"  (computed for ±{TOLERANCE_DEG}° tolerance using σ≈{ASSUMED_STD_DEG}°)")
 
     diagnostics: List[Dict[str, object]] = []
@@ -1033,6 +1089,9 @@ def main():
         else:
             cv2.imwrite(str(out_path), overlay)
 
+        pad_top = max(0, int(round(args.pad_fraction * H)))
+        pad_bottom = pad_top
+
         samples.append(SampleEntry(
             name=name,
             record=rec,
@@ -1050,6 +1109,8 @@ def main():
             base_bias=args.pitch_bias_deg,
             nx=args.nx,
             ny=args.ny,
+            pad_top=pad_top,
+            pad_bottom=pad_bottom,
         ))
 
     print(f"Checked {attempted} frames; eligible horizons: {eligible}")
